@@ -1,6 +1,10 @@
 # CloudSync CLI
 
-本地磁盘到 S3/OSS 同步工具 - 支持定时调度、压缩策略、保留策略和 MeoW 推送通知。
+把本地目录定时备份到 S3 或阿里云 OSS。每项任务可以单独设置压缩方式、保留天数和版本数，完成后通过 MeoW 收到通知。
+
+**[下载命令行工具](https://github.com/ximing/cloudsync/releases/latest)** · [初始化配置](#初始化配置) · [验证配置](#验证配置) · [项目介绍](https://ximing.ren/works/cloudsync/)
+
+首次使用可以先用一个只含几个样例文件的小目录，在单独的存储前缀下核对上传结果和保留规则，再启用定时任务。
 
 [![Release](https://github.com/ximing/cloudsync/actions/workflows/release.yml/badge.svg)](https://github.com/ximing/cloudsync/actions/workflows/release.yml)
 [![Go Version](https://img.shields.io/badge/go-1.24+-blue.svg)](https://golang.org)
