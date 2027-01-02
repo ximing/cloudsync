@@ -129,13 +129,11 @@ retention:
   # 最大保留版本数 (0 表示不限制)
   max_versions: 10
 
-# MeoW 推送通知配置
+# 外部推送已停用。这些字段仍会被读入，但不会发出请求。
 notify:
-  # 是否启用通知
-  enabled: true
+  enabled: false
 
-  # MeoW API 地址
-  api_url: https://api.meow.example.com/push
+  api_url: ""
 
   # 消息类型
   msg_type: html

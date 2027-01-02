@@ -2,12 +2,7 @@
 package notify
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"fmt"
-	"net/http"
-	"text/template"
 	"time"
 
 	"github.com/ximing/cloudsync/pkg/logger"
@@ -79,156 +74,16 @@ const DefaultTemplate = `<h3>备份任务 {{.TaskName}} {{if eq .Status "success
 {{if .Error}}<p style="color: red;"><strong>错误:</strong> {{.Error}}</p>{{end}}
 <p><small>开始时间: {{.StartTime.Format "2006-01-02 15:04:05"}}</small></p>`
 
-// templateFuncs provides helper functions for templates
-var templateFuncs = template.FuncMap{
-	"formatBytes": formatBytes,
-}
+// disabledNotifier keeps the notify hook and does not call an external service.
+type disabledNotifier struct{}
 
-func formatBytes(bytes int64) string {
-	const (
-		KB = 1024
-		MB = 1024 * KB
-		GB = 1024 * MB
-		TB = 1024 * GB
-	)
+func (n disabledNotifier) ShouldNotify(*Result) bool { return false }
 
-	switch {
-	case bytes >= TB:
-		return fmt.Sprintf("%.2f TB", float64(bytes)/TB)
-	case bytes >= GB:
-		return fmt.Sprintf("%.2f GB", float64(bytes)/GB)
-	case bytes >= MB:
-		return fmt.Sprintf("%.2f MB", float64(bytes)/MB)
-	case bytes >= KB:
-		return fmt.Sprintf("%.2f KB", float64(bytes)/KB)
-	default:
-		return fmt.Sprintf("%d B", bytes)
-	}
-}
+func (n disabledNotifier) Send(context.Context, *Result) error { return nil }
 
-// MeoWNotifier implements Notifier for MeoW push service
-type MeoWNotifier struct {
-	config Config
-	client *http.Client
-	logger *logger.Logger
-}
-
-// NewMeoWNotifier creates a new MeoW notifier
-func NewMeoWNotifier(config Config, logger *logger.Logger) *MeoWNotifier {
-	return &MeoWNotifier{
-		config: config,
-		client: &http.Client{
-			Timeout: 30 * time.Second,
-		},
-		logger: logger,
-	}
-}
-
-// meoWRequest represents the request body for MeoW API
-type meoWRequest struct {
-	Title string `json:"title"`
-	Msg   string `json:"msg"`
-	URL   string `json:"url,omitempty"`
-}
-
-// ShouldNotify returns true if notification should be sent for the given result
-func (n *MeoWNotifier) ShouldNotify(result *Result) bool {
-	if !n.config.Enabled {
-		return false
-	}
-
-	switch n.config.Level {
-	case LevelNever:
-		return false
-	case LevelAlways:
-		return true
-	case LevelOnError:
-		return result.Status != "success"
-	default:
-		return result.Status != "success"
-	}
-}
-
-// Send sends a notification to MeoW
-func (n *MeoWNotifier) Send(ctx context.Context, result *Result) error {
-	if !n.config.Enabled {
-		return nil
-	}
-
-	// Build request URL
-	url := fmt.Sprintf("%s?msgType=%s&htmlHeight=%d",
-		n.config.APIURL,
-		n.config.MsgType,
-		n.config.HTMLHeight,
-	)
-
-	// Render message template
-	msg, err := n.renderTemplate(result)
-	if err != nil {
-		return fmt.Errorf("failed to render template: %w", err)
-	}
-
-	// Build request body
-	reqBody := meoWRequest{
-		Title: n.buildTitle(result),
-		Msg:   msg,
-	}
-
-	jsonBody, err := json.Marshal(reqBody)
-	if err != nil {
-		return fmt.Errorf("failed to marshal request body: %w", err)
-	}
-
-	// Create HTTP request
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(jsonBody))
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-
-	// Send request
-	resp, err := n.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("failed to send request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	// Check response
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("meow API returned status %d", resp.StatusCode)
-	}
-
-	return nil
-}
-
-// buildTitle builds the notification title
-func (n *MeoWNotifier) buildTitle(result *Result) string {
-	statusText := "成功"
-	if result.Status != "success" {
-		statusText = "失败"
-	}
-	return fmt.Sprintf("备份任务 %s %s", result.TaskName, statusText)
-}
-
-// renderTemplate renders the notification message template
-func (n *MeoWNotifier) renderTemplate(result *Result) (string, error) {
-	tmpl, err := template.New("notify").Funcs(templateFuncs).Parse(n.config.Template)
-	if err != nil {
-		return "", fmt.Errorf("failed to parse template: %w", err)
-	}
-
-	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, result); err != nil {
-		return "", fmt.Errorf("failed to execute template: %w", err)
-	}
-
-	return buf.String(), nil
-}
-
-// NewNotifier creates a notifier based on the configuration
-func NewNotifier(config Config, logger *logger.Logger) Notifier {
-	return NewMeoWNotifier(config, logger)
+// NewNotifier returns a notifier that does not send.
+func NewNotifier(Config, *logger.Logger) Notifier {
+	return disabledNotifier{}
 }
 
 // ParseLevel parses a level string

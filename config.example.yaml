@@ -80,11 +80,10 @@ retention:
 # 全局通知配置 (可被任务级别配置覆盖)
 # =============================================================================
 notify:
-  # 是否启用通知
+  # 外部推送已停用，开启也不会发出请求
   enabled: false
 
-  # MeoW 推送 API 地址
-  api_url: https://api.meow.example.com/push
+  api_url: ""
 
   # 消息类型: text, html, markdown
   msg_type: html
